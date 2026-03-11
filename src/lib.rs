@@ -199,3 +199,36 @@ impl<H> SignatureVerifier<H> for VerifyingKey {
         self.verify(header, message, signature)
     }
 }
+
+
+/// Decodes the given JWT, verifies its signature, validates its claims, and
+/// finally giving you access to its payload.
+///
+/// If all checks pass, `callback` is called with the header and payload, and
+/// its return value is returned by this function. The `signature_verifier` can
+/// be a single [`VerifyingKey`], but see [`SignatureVerifier`] for more
+/// information.
+///
+/// This function is a bit involved and doesn't work as one would intuitively
+/// think for different reasons:
+/// - There is a callback instead of returning the payload directly, as this can
+///   be faster: the deserialized JSON can then borrow from function-local
+///   buffers (the decoded base64).
+/// - The API is designed in a way to be hard to misuse and introduce security
+///   bugs. You only get access to the payload once everything about the JWT
+///   is verified.
+///
+/// Also see [`RawJwt::decode`] if you already have a [`RawJwt`].
+pub async fn decode<H, P, R>(
+    jwt: &str,
+    signature_verifier: &impl SignatureVerifier<H>,
+    validator: &impl Validator<H, P>,
+    callback: impl FnOnce(Header<H>, Payload<P>) -> R,
+) -> Result<R, Error>
+where
+    H: for<'de> Deserialize<'de>,
+    P: for<'de> Deserialize<'de>,
+{
+    let raw = RawJwt::new(jwt)?;
+    raw.decode(signature_verifier, validator, callback).await
+}

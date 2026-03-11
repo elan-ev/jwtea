@@ -58,7 +58,7 @@ impl<S: AsRef<str>> RawJwt<S> {
         String::from_utf8(bytes).map_err(|_| Error::InvalidUtf8)
     }
 
-    /// Decodes the base64 payload without checking the signature first.
+    /// Decodes the base64 payload without checking the signature nor claims first.
     pub fn dangerously_unchecked_decode_payload(&self) -> Result<String, Error> {
         let bytes = BASE64_URL_SAFE_NO_PAD.decode(self.raw_payload())
             .map_err(|_| Error::InvalidSyntax)?;
@@ -70,10 +70,7 @@ impl<S: AsRef<str>> RawJwt<S> {
         BASE64_URL_SAFE_NO_PAD.decode(self.raw_signature()).map_err(|_| Error::InvalidSyntax)
     }
 
-    /// Decodes this JWT, verifies its signature and validates its claims. If
-    /// all checks passed, `callback` is called with the header and payload. It
-    /// is a callback instead of returning it directly as header/payload might
-    /// borrow from function local variables.
+    /// Like [`decode`][crate::decode] if you already have a `RawJwt`.
     pub async fn decode<H, P, R>(
         &self,
         signature_verifier: &impl SignatureVerifier<H>,
