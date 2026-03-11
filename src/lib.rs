@@ -178,7 +178,18 @@ impl NumericDate {
     }
 }
 
+/// Something to verify a JWT's signature with.
+///
+/// This is implemented for `VerifyingKey` and `&[VerifyingKey]`. But it can be
+/// implemented for custom types to implement custom logic, including `kid`
+/// lookup and on-the-fly key fetching/refreshing.
 pub trait SignatureVerifier<H> {
+    /// Verifies the given signature.
+    ///
+    /// This function has access to the JWT's header, but it should take care
+    /// to not fall for algorithm-downgrading attacks or similar bugs. Remember
+    /// that the header cannot be trusted at this point and could be crafted by
+    /// an attacker.
     // TODO: reconsider this lint. For now its fine.
     #[allow(async_fn_in_trait)]
     async fn verify(
@@ -197,6 +208,24 @@ impl<H> SignatureVerifier<H> for VerifyingKey {
         signature: &[u8],
     ) -> Result<(), Error> {
         self.verify(header, message, signature)
+    }
+}
+
+impl<H> SignatureVerifier<H> for &[VerifyingKey] {
+    async fn verify(
+        &self,
+        header: &Header<'_, H>,
+        message: &str,
+        signature: &[u8],
+    ) -> Result<(), Error> {
+        let mut suitable_key_found = false;
+        for key in *self {
+            suitable_key_found |= key.supports_alg(&header.alg);
+            if key.verify(header, message, signature).is_ok() {
+                return Ok(());
+            }
+        }
+        Err(if suitable_key_found { Error::InvalidSignature } else { Error::NoSuitableKey })
     }
 }
 
