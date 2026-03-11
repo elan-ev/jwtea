@@ -35,17 +35,17 @@ pub enum Error {
     NotValidYet,
 
     /// JWK is invalid or unsupported.
-    InvalidJwk {
-        msg: String,
-        source: Option<Box<dyn std::error::Error + 'static>>,
-    },
+    InvalidJwk(String),
+
+    /// A key is rejected by the cryptographic library.
+    KeyRejected(aws_lc_rs::error::KeyRejected),
 }
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InvalidJson(error) => Some(error),
-            Self::InvalidJwk { source, .. } => source.as_deref(),
+            Self::KeyRejected(error) => Some(error),
             _ => None,
         }
     }
@@ -72,13 +72,20 @@ impl fmt::Display for Error {
             Self::ExpMissing => write!(f, "`exp` claim required but missing"),
             Self::Expired => write!(f, "JWT is expired (`exp`)"),
             Self::NotValidYet => write!(f, "JWT is not valid yet (`nbf`)"),
-            Self::InvalidJwk { msg, source } => {
-                write!(f, "invalid JWK: {msg}")?;
-                if let Some(source) = source && f.alternate() {
-                    write!(f, ". {source}")?;
+            Self::InvalidJwk(msg) => write!(f, "invalid JWK: {msg}"),
+            Self::KeyRejected(err) => {
+                write!(f, "cryptographic key rejected")?;
+                if f.alternate() {
+                    write!(f, ": {err}")?;
                 }
                 Ok(())
             }
         }
+    }
+}
+
+impl From<aws_lc_rs::error::KeyRejected> for Error {
+    fn from(value: aws_lc_rs::error::KeyRejected) -> Self {
+        Self::KeyRejected(value)
     }
 }

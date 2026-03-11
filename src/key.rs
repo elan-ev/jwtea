@@ -1,6 +1,6 @@
 use std::fmt;
 
-use aws_lc_rs::{error::KeyRejected, rsa, signature::{self, ParsedPublicKey}};
+use aws_lc_rs::{rsa, signature::{self, ParsedPublicKey}};
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 
 use crate::{Alg, Error, Header, Jwk, jwk};
@@ -83,14 +83,15 @@ impl RsaAlg {
 /// Helper to return `Error::InvalidJwk`.
 macro_rules! bail {
     ($($t:tt)*) => {
-        return Err(Error::InvalidJwk {
-            msg: format!($($t)*),
-            source: None,
-        })
+        return Err(Error::InvalidJwk(format!($($t)*)))
     };
 }
 
 impl VerifyingKey {
+    /// Creates a verifying key from a JWK.
+    ///
+    /// Several things about the JWK are checked and errors are returned if any
+    /// check fails. If the JWK contains private key data, that is ignored.
     pub fn from_jwk(jwk: &Jwk<'_>) -> Result<Self, Error> {
         if jwk.usage.as_ref().is_some_and(|usage| *usage != jwk::KeyUsage::Signature) {
             bail!("Field `use` of key is not 'sig'");
@@ -106,8 +107,7 @@ impl VerifyingKey {
                 };
                 assert_alg(&jwk.alg, alg.to_alg(), crv)?;
                 let Some(y) = y else { bail!("curve is missing y coordinate"); };
-                let key = ParsedPublicKey::new(crypto_algo, ecdsa_sec1_key(x, y)?)
-                    .map_err(|e| Error::key_rejected(e, crv.as_str()))?;
+                let key = ParsedPublicKey::new(crypto_algo, ecdsa_sec1_key(x, y)?)?;
 
                 VerifyingKeyInner::Curve { alg, key }
             }
@@ -119,8 +119,8 @@ impl VerifyingKey {
                     alg: CurveAlg::EdDSA,
                     key: ParsedPublicKey::new(
                         &aws_lc_rs::signature::ED25519,
-                        BASE64_URL_SAFE_NO_PAD.decode(x.as_bytes()).map_err(Error::base64)?,
-                    ).map_err(|e| Error::key_rejected(e, crv.as_str()))?,
+                        BASE64_URL_SAFE_NO_PAD.decode(x.as_bytes()).map_err(base64_err)?,
+                    )?,
                 }
             }
             jwk::KeyData::Okp { crv, .. } => bail!("Curve type '{crv}' not supported"),
@@ -137,8 +137,8 @@ impl VerifyingKey {
                 };
 
                 let key = rsa::PublicKeyComponents {
-                    n: BASE64_URL_SAFE_NO_PAD.decode(n.as_bytes()).map_err(Error::base64)?,
-                    e: BASE64_URL_SAFE_NO_PAD.decode(e.as_bytes()).map_err(Error::base64)?,
+                    n: BASE64_URL_SAFE_NO_PAD.decode(n.as_bytes()).map_err(base64_err)?,
+                    e: BASE64_URL_SAFE_NO_PAD.decode(e.as_bytes()).map_err(base64_err)?,
                 };
 
                 VerifyingKeyInner::Rsa { key, alg }
@@ -198,28 +198,16 @@ impl VerifyingKey {
     }
 }
 
-impl Error {
-    fn key_rejected(source: KeyRejected, algo: &str) -> Self {
-        Self::InvalidJwk {
-            msg: format!("invalid key for '{algo}'"),
-            source: Some(Box::new(source)),
-        }
-    }
-
-    fn base64(source: base64::DecodeError) -> Self {
-        Self::InvalidJwk {
-            msg: "invalid base64".into(),
-            source: Some(Box::new(source)),
-        }
-    }
+fn base64_err(source: base64::DecodeError) -> Error {
+    Error::InvalidJwk(format!("invalid base64: {source}"))
 }
 
 /// Returns the SEC1 uncompressed form of the ECDSA key specified by the
 /// two base64 x and y coordinates.
 fn ecdsa_sec1_key(x: &str, y: &str) -> Result<Vec<u8>, Error> {
     let mut out = vec![4]; // Header for SEC1 uncompressed form
-    BASE64_URL_SAFE_NO_PAD.decode_vec(x, &mut out).map_err(Error::base64)?;
-    BASE64_URL_SAFE_NO_PAD.decode_vec(y, &mut out).map_err(Error::base64)?;
+    BASE64_URL_SAFE_NO_PAD.decode_vec(x, &mut out).map_err(base64_err)?;
+    BASE64_URL_SAFE_NO_PAD.decode_vec(y, &mut out).map_err(base64_err)?;
     Ok(out)
 }
 
