@@ -46,6 +46,12 @@ impl<S: AsRef<str>> RawJwt<S> {
         &self.raw.as_ref()[(self.dot1 + 1).into()..]
     }
 
+    /// Returns `raw_header.raw_payload`, i.e. the message that the signature
+    /// signs.
+    pub fn raw_message(&self) -> &str {
+        &self.raw.as_ref()[..self.dot1.into()]
+    }
+
     pub fn decode_header(&self) -> Result<String, Error> {
         let bytes = BASE64_URL_SAFE_NO_PAD.decode(self.raw_header())
             .map_err(|_| Error::InvalidSyntax)?;
@@ -92,12 +98,6 @@ impl<S: AsRef<str>> RawJwt<S> {
         // The JWT can be trusted: call user callback.
         let out = callback(header, payload);
         Ok(out)
-    }
-
-    /// Returns `raw_header.raw_payload`, i.e. the message that the signature
-    /// signs.
-    pub fn raw_message(&self) -> &str {
-        &self.raw.as_ref()[..self.dot1.into()]
     }
 
     /// Index of the first dot in the JWT.
