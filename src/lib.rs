@@ -178,11 +178,29 @@ impl NumericDate {
     }
 }
 
+/// A zero-sized type as a token to represent a valid signature check.
+pub struct SignatureValid(());
+
+impl SignatureValid {
+    /// Returns a proof token. **Warning**: dangerous!
+    ///
+    /// Only use this function when you have actually performed a cryptographic
+    /// signature check. Usually you don't need this function as
+    /// `SignatureValid` is returned by `VerifyingKey::verify`, for example.
+    pub fn unchecked_create_proof() -> Self {
+        Self(())
+    }
+}
+
 /// Something to verify a JWT's signature with.
 ///
 /// This is implemented for `VerifyingKey` and `&[VerifyingKey]`. But it can be
 /// implemented for custom types to implement custom logic, including `kid`
 /// lookup and on-the-fly key fetching/refreshing.
+///
+/// **Warning**: incorrectly implementing this trait can lead to serious
+/// security vulnerabilities! The API design, and in particular `SignatureValid`
+/// should protect a bit.
 pub trait SignatureVerifier<H> {
     /// Verifies the given signature.
     ///
@@ -197,7 +215,7 @@ pub trait SignatureVerifier<H> {
         header: &Header<'_, H>,
         message: &str,
         signature: &[u8],
-    ) -> Result<(), Error>;
+    ) -> Result<SignatureValid, Error>;
 }
 
 impl<H> SignatureVerifier<H> for VerifyingKey {
@@ -206,7 +224,7 @@ impl<H> SignatureVerifier<H> for VerifyingKey {
         header: &Header<'_, H>,
         message: &str,
         signature: &[u8],
-    ) -> Result<(), Error> {
+    ) -> Result<SignatureValid, Error> {
         self.verify(header, message, signature)
     }
 }
@@ -217,12 +235,12 @@ impl<H> SignatureVerifier<H> for &[VerifyingKey] {
         header: &Header<'_, H>,
         message: &str,
         signature: &[u8],
-    ) -> Result<(), Error> {
+    ) -> Result<SignatureValid, Error> {
         let mut suitable_key_found = false;
         for key in *self {
             suitable_key_found |= key.supports_alg(&header.alg);
-            if key.verify(header, message, signature).is_ok() {
-                return Ok(());
+            if let Ok(proof) = key.verify(header, message, signature) {
+                return Ok(proof);
             }
         }
         Err(if suitable_key_found { Error::InvalidSignature } else { Error::NoSuitableKey })

@@ -3,7 +3,7 @@ use std::fmt;
 use aws_lc_rs::{rsa, signature::{self, ParsedPublicKey}};
 use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 
-use crate::{Alg, Error, Header, Jwk, jwk};
+use crate::{Alg, Error, Header, Jwk, SignatureValid, jwk};
 
 
 /// A cryptographic key for verifying signatures.
@@ -167,7 +167,7 @@ impl VerifyingKey {
         header: &Header<'_, E>,
         message: &str,
         signature: &[u8],
-    ) -> Result<(), Error> {
+    ) -> Result<SignatureValid, Error> {
         if !self.supports_alg(&header.alg) {
             return Err(Error::AlgoMismatch);
         }
@@ -176,6 +176,7 @@ impl VerifyingKey {
             VerifyingKeyInner::Curve { key, .. } => {
                 key.verify_sig(message.as_bytes(), signature)
                     .map_err(|_| Error::InvalidSignature)
+                    .map(|_| SignatureValid::unchecked_create_proof())
             }
 
             VerifyingKeyInner::Rsa { key, .. } => {
@@ -193,6 +194,7 @@ impl VerifyingKey {
                 };
                 key.verify(params, message.as_bytes(), signature)
                     .map_err(|_| Error::InvalidSignature)
+                    .map(|_| SignatureValid::unchecked_create_proof())
             }
         }
     }
