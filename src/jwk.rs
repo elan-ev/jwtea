@@ -4,7 +4,7 @@ use std::{borrow::Cow, fmt};
 
 use serde::Deserialize;
 
-use crate::Alg;
+use crate::{Alg, Error, VerifyingKey};
 
 
 /// A JSON Web Key Set, defined by RFC 7517 (section 5).
@@ -150,5 +150,29 @@ impl<'a> OkpCurve<'a> {
 impl fmt::Display for OkpCurve<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.as_str().fmt(f)
+    }
+}
+
+impl<'a> Jwk<'a> {
+    /// Deserializes a JWK from the given string (which should be JSON).
+    pub fn from_str(s: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(s)
+    }
+
+    /// Calls [`VerifyingKey::from_jwk`].
+    pub fn to_verifying_key(&self) -> Result<VerifyingKey, Error> {
+        VerifyingKey::from_jwk(self)
+    }
+}
+
+impl<'a> Jwks<'a> {
+    /// Deserializes a JWK from the given string (which should be JSON).
+    pub fn from_str(s: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(s)
+    }
+
+    /// Returns the keys in this JWKS as verifying keys.
+    pub fn to_verifying_keys(&self) -> impl Iterator<Item = Result<VerifyingKey, Error>> {
+        self.keys.iter().map(VerifyingKey::from_jwk)
     }
 }

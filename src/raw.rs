@@ -131,6 +131,21 @@ impl<S: AsRef<str>> AsRef<str> for RawJwt<S> {
         self.raw.as_ref()
     }
 }
+
+impl TryFrom<String> for RawJwt<String> {
+    type Error = Error;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl<'a> TryFrom<&'a str> for RawJwt<&'a str> {
+    type Error = Error;
+    fn try_from(value: &'a str) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
 impl<'de, S: 'de + AsRef<str> + Deserialize<'de>> Deserialize<'de> for RawJwt<S> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
