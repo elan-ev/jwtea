@@ -93,7 +93,7 @@ pub enum KeyUsage<'a> {
 pub enum KeyOp<'a> {
     Sign,
     Verify,
-    Enrypt,
+    Encrypt,
     Decrypt,
     WrapKey,
     UnwrapKey,

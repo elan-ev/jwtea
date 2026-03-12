@@ -59,7 +59,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidSyntax => {
-                write!(f, "invalid surface level syntex (wrong number of dots, base64)")
+                write!(f, "invalid surface level syntax (wrong number of dots, base64)")
             },
             Self::InvalidUtf8 => write!(f, "invalid UTF-8"),
             Self::InvalidJson(error) => {

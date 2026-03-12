@@ -107,7 +107,7 @@ impl<S: AsRef<str>> RawJwt<S> {
 
     /// Index of the second dot in the JWT.
     pub fn dot1(&self) -> u16 {
-        self.dot0
+        self.dot1
     }
 
     pub fn full_raw_string(&self) -> &str {
