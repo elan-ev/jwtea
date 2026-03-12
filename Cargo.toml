@@ -2,6 +2,7 @@
 name = "jwtea"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
 
 description = "Lean JWT library"
 documentation = "https://docs.rs/jwtea/"
