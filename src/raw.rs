@@ -52,13 +52,16 @@ impl<S: AsRef<str>> RawJwt<S> {
         &self.raw.as_ref()[..self.dot1.into()]
     }
 
+    /// The base64-decoded header, i.e. a string containing JSON.
     pub fn decode_header(&self) -> Result<String, Error> {
         let bytes = BASE64_URL_SAFE_NO_PAD.decode(self.raw_header())
             .map_err(|_| Error::InvalidSyntax)?;
         String::from_utf8(bytes).map_err(|_| Error::InvalidUtf8)
     }
 
-    /// Decodes the base64 payload without checking the signature nor claims first.
+    /// Decodes the base64 payload without checking the signature nor claims
+    /// first. Do not trust any payload claims before properly checking
+    /// signature and validating claims like `exp`!
     pub fn dangerously_unchecked_decode_payload(&self) -> Result<String, Error> {
         let bytes = BASE64_URL_SAFE_NO_PAD.decode(self.raw_payload())
             .map_err(|_| Error::InvalidSyntax)?;

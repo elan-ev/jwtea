@@ -151,6 +151,11 @@ impl VerifyingKey {
     }
 
     /// Returns whether this key can verify a signature with the given alg.
+    ///
+    /// Curve keys (`ES*` and `EdDSA`) support a single fixed algorithm. RSA
+    /// keys can in theory support all RSA-based algorithms (`RS*` and `PS*`),
+    /// but if the JWK specified the `alg` field, this key can only be used for
+    /// that algorithm.
     pub fn supports_alg(&self, alg: &Alg<'_>) -> bool {
         let query_alg = alg;
         match &self.0 {
@@ -162,6 +167,9 @@ impl VerifyingKey {
         }
     }
 
+    /// Tries to verify the given signature.
+    ///
+    /// If this key does not support the `header.alg`, an error is returned.
     pub fn verify<E>(
         &self,
         header: &Header<'_, E>,

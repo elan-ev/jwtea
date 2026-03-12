@@ -5,13 +5,15 @@ use serde::Deserialize;
 use crate::{Alg, Error};
 
 
-/// Subset of JWT header fields.
+/// A JWT header.
 ///
-/// The most commonly used fields are `alg`, `typ` and `kid`, which are used by
-/// most applications. `typ` is basically always "JWT" and can be ignored by the
-/// JWT implementation. All other fields are way less common and rarely used.
-/// They can be added via `E`, but are not included by default to save struct
-/// size, deserialize speed and compile time.
+/// Only few fields are "built-in". Additional fields that you are interested in
+/// must be added via `extra_fields`. The most commonly used fields are `alg`,
+/// `typ` and `kid`, which are used by most applications. All other fields are
+/// way less common and rarely used. That's why `jwtea` does not include them
+/// by default.
+///
+/// See RFC 7515, section 4.
 #[derive(Debug, Deserialize)]
 pub struct Header<'a, E = ()> {
     pub typ: Typ,
@@ -22,13 +24,15 @@ pub struct Header<'a, E = ()> {
     pub extra_fields: E,
 }
 
+/// Marker type that (de)serialize as/from "JWT" and errors for anything else.
 #[derive(Debug, Deserialize)]
 pub enum Typ { JWT }
 
 impl<'a, E> Header<'a, E> {
-    pub fn from_str<'de>(s: &'de str) -> Result<Self, Error>
+    /// Deserializes from a string containing JSON.
+    pub fn from_str(s: &'a str) -> Result<Self, Error>
     where
-        E: Deserialize<'de>,
+        E: Deserialize<'a>,
     {
         serde_json::from_str(s).map_err(Error::InvalidJson)
     }

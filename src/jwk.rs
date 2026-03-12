@@ -1,4 +1,4 @@
-//! Types mirroring the JWKS structures.
+//! Types mirroring the JWK(S) structures.
 
 use std::{borrow::Cow, fmt};
 

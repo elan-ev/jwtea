@@ -1,6 +1,7 @@
 use std::fmt;
 
 
+/// Errors produced by this library.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {

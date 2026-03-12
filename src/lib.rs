@@ -1,18 +1,19 @@
-//! This will potentially become its own library to extract shared code between
-//! Tobira and octoka.
+//! Lean JWT library for asymmetric signature schemes, using `aws-lc-rs`.
 //!
-//! Unfortunately, JWT libraries in the Rust ecosystem aren't that great (or
-//! maybe I'm too picky):
-//! - `biscuit`: whole JOSE suite (more than we need), based on ring (deprecated),
-//!   hasn't been updated in a few years.
-//! - `jsonwebtoken`: supports way more than we need, API kinda meh, not
-//!   performance-aware (lots of `String`s)
-//! - `jwt-simple`: best one, but still: different Rust-based crypto providers,
-//!   offers more than we need (no way to disable).
+//! **Note**: this currently only contains APIs for "verifying JWT", not for
+//! generating JWTs.
 //!
-//! And also, there is functionality that all these libraries don't offer, but
-//! that I'd like to share between Tobira and octoka: clever JWKS fetching and
-//! caching.
+//! `jwtea` is a toolbox, not a framework. It provides functionality that are
+//! always needed when dealing with JWTs, but you might still have to plug
+//! things together. The API was still designed in a way to make it hard to
+//! introduce security problems in your application.
+//!
+//! This library is also mindful of performance where it matters: creating and
+//! validating JWTs. It does not deserialize unused header or payload fields,
+//! and tries to avoid memory allocations as much as possible.
+//!
+//! This library is not for everyone: it does not and will not implement
+//! symmetric signature schemes or JWEs, for example.
 
 mod err;
 mod header;
@@ -31,27 +32,6 @@ pub use self::{
     jwk::{Jwks, Jwk},
     raw::RawJwt,
 };
-
-
-
-/// Supported signature algorithms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Algo {
-    ES256,
-    ES384,
-    EdDSA,
-}
-
-impl Algo {
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "ES256" => Some(Self::ES256),
-            "ES384" => Some(Self::ES384),
-            "EdDSA" => Some(Self::EdDSA),
-            _ => None,
-        }
-    }
-}
 
 
 /// Values for the `alg` field of a JWT or JWK.
@@ -103,7 +83,17 @@ impl fmt::Display for Alg<'_> {
 }
 
 /// Validator for JWT claims.
+///
+/// A validator's job is to check important claims to reject JWTs based on
+/// some rules, e.g. expired JWTs. See [`BasicValidator`] for an example that
+/// should  work for many cases.
 pub trait Validator<H, P> {
+    /// Inspect the header and payload to perform arbitrary checks.
+    ///
+    /// When the function is called (e.g. by [`decode`]), the signature check
+    /// was already performed and thus header and payload can be trusted, i.e.
+    /// they were crafted by the owner of the private key used for signing the
+    /// JWT.
     fn validate(&self, header: &Header<H>, payload: &Payload<P>) -> Result<(), Error>;
 }
 
@@ -144,11 +134,19 @@ impl<H, P> Validator<H, P> for BasicValidator {
 }
 
 
-/// ...
+/// A JWT payload.
+///
+/// JWT payloads are basically arbitrary JSON. This type only contains a few
+/// fields/claims that are used extremely often and do not require memory
+/// allocation. Additional fields, which you most certainly need, must be added
+/// via `extra_fields`/`E`.
 #[derive(Debug, Deserialize)]
 pub struct Payload<E = ()> {
+    /// Expiration time. See RFC 7519, section 4.1.4.
     pub exp: Option<NumericDate>,
+    /// "Not before". See RFC 7519, section 4.1.5.
     pub nbf: Option<NumericDate>,
+    /// "Issued at". See RFC 7519, section 4.1.6.
     pub iat: Option<NumericDate>,
 
     #[serde(flatten)]
@@ -156,6 +154,7 @@ pub struct Payload<E = ()> {
 }
 
 impl<E> Payload<E> {
+    /// Deserializes from a string containing JSON.
     pub fn from_str<'de>(s: &'de str) -> Result<Self, Error>
     where
         E: Deserialize<'de>,
@@ -166,7 +165,11 @@ impl<E> Payload<E> {
 
 /// A JWT `NumericDate` (see RFC 7519), e.g. used for `exp` and `nbf`.
 #[derive(Debug, Clone, Copy, Deserialize)]
-pub struct NumericDate(pub u64);
+pub struct NumericDate(
+    /// Number of seconds from 1970-01-01T00:00:00Z UTC until the specified UTC
+    /// date/time, ignoring leap seconds.
+    pub u64
+);
 
 impl NumericDate {
     /// Returns the `NumericDate` representing now. Panics if system time is
