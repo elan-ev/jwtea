@@ -34,6 +34,9 @@ pub enum Error {
     /// The token is not valid yet according to the `nbf` claim.
     NotValidYet,
 
+    /// An arbitrary validation error.
+    ValidationError(String),
+
     /// JWK is invalid or unsupported.
     InvalidJwk(String),
 
@@ -72,6 +75,7 @@ impl fmt::Display for Error {
             Self::ExpMissing => write!(f, "`exp` claim required but missing"),
             Self::Expired => write!(f, "JWT is expired (`exp`)"),
             Self::NotValidYet => write!(f, "JWT is not valid yet (`nbf`)"),
+            Self::ValidationError(msg) => write!(f, "failed to validate: {msg}"),
             Self::InvalidJwk(msg) => write!(f, "invalid JWK: {msg}"),
             Self::KeyRejected(err) => {
                 write!(f, "cryptographic key rejected")?;

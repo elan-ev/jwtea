@@ -113,6 +113,8 @@ pub trait Validator<H, P> {
 /// be avoided. `exp` and `nbf` are compared with the current time (with a
 /// configurable `allowed_clock_skew`, defaulting to 3s).
 pub struct BasicValidator {
+    /// How much leeway to allow when doing time based comparisons (e.g. with
+    /// `exp` or `nbf`). In seconds.
     pub allowed_clock_skew: u32,
 }
 
