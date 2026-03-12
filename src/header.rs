@@ -16,17 +16,13 @@ use crate::{Alg, Error};
 /// See RFC 7515, section 4.
 #[derive(Debug, Deserialize)]
 pub struct Header<'a, E = ()> {
-    pub typ: Typ,
+    pub typ: Option<Cow<'a, str>>,
     pub alg: Alg<'a>,
     pub kid: Option<Cow<'a, str>>,
 
     #[serde(flatten)]
     pub extra_fields: E,
 }
-
-/// Marker type that (de)serialize as/from "JWT" and errors for anything else.
-#[derive(Debug, Deserialize)]
-pub enum Typ { JWT }
 
 impl<'a, E> Header<'a, E> {
     /// Deserializes from a string containing JSON.
