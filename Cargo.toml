@@ -3,6 +3,15 @@ name = "jwtea"
 version = "0.1.0"
 edition = "2024"
 
+description = "Lean JWT library"
+documentation = "https://docs.rs/jwtea/"
+repository = "https://github.com/elan-ev/jwtea/"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+
+exclude = [".github"]
+
+
 [dependencies]
 aws-lc-rs = { version = "1.16.1", default-features = false, features = ["alloc", "aws-lc-sys"] }
 base64 = "0.22.1"
