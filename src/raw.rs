@@ -73,7 +73,7 @@ impl<S: AsRef<str>> RawJwt<S> {
     /// Like [`decode`][crate::decode] if you already have a `RawJwt`.
     pub async fn decode<H, P, R>(
         &self,
-        signature_verifier: &impl SignatureVerifier<H>,
+        signature_verifier: &(impl ?Sized + SignatureVerifier<H>),
         validator: &impl Validator<H, P>,
         callback: impl FnOnce(Header<H>, Payload<P>) -> R,
     ) -> Result<R, Error>

@@ -231,22 +231,38 @@ impl<H> SignatureVerifier<H> for VerifyingKey {
     }
 }
 
-impl<H> SignatureVerifier<H> for &[VerifyingKey] {
-    async fn verify(
-        &self,
-        header: &Header<'_, H>,
-        message: &str,
-        signature: &[u8],
-    ) -> Result<SignatureValid, Error> {
-        let mut suitable_key_found = false;
-        for key in *self {
-            suitable_key_found |= key.supports_alg(&header.alg);
-            if let Ok(proof) = key.verify(header, message, signature) {
-                return Ok(proof);
+macro_rules! impl_signature_verifier_for_collection {
+    ($ty:ty) => {
+        impl<H> SignatureVerifier<H> for $ty {
+            async fn verify(
+                &self,
+                header: &Header<'_, H>,
+                message: &str,
+                signature: &[u8],
+            ) -> Result<SignatureValid, Error> {
+                verify_with_key_iter(self, header, message, signature)
             }
         }
-        Err(if suitable_key_found { Error::InvalidSignature } else { Error::NoSuitableKey })
+    };
+}
+
+impl_signature_verifier_for_collection!([VerifyingKey]);
+impl_signature_verifier_for_collection!(Vec<VerifyingKey>);
+
+fn verify_with_key_iter<'i, H, I: IntoIterator<Item = &'i VerifyingKey>>(
+    keys: I,
+    header: &Header<'_, H>,
+    message: &str,
+    signature: &[u8],
+) -> Result<SignatureValid, Error> {
+    let mut suitable_key_found = false;
+    for key in keys {
+        suitable_key_found |= key.supports_alg(&header.alg);
+        if let Ok(proof) = key.verify(header, message, signature) {
+            return Ok(proof);
+        }
     }
+    Err(if suitable_key_found { Error::InvalidSignature } else { Error::NoSuitableKey })
 }
 
 
@@ -270,7 +286,7 @@ impl<H> SignatureVerifier<H> for &[VerifyingKey] {
 /// Also see [`RawJwt::decode`] if you already have a [`RawJwt`].
 pub async fn decode<H, P, R>(
     jwt: &str,
-    signature_verifier: &impl SignatureVerifier<H>,
+    signature_verifier: &(impl ?Sized + SignatureVerifier<H>),
     validator: &impl Validator<H, P>,
     callback: impl FnOnce(Header<H>, Payload<P>) -> R,
 ) -> Result<R, Error>
