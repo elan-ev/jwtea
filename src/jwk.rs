@@ -39,7 +39,7 @@ pub struct Jwk<'a> {
 /// Cryptographic key data of a JWK + the `kty` field.
 ///
 /// See RFC 7517 section 4.1 and RFC 7518 section 6.
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(tag = "kty")]
 pub enum KeyData<'a> {
     /// Elliptic curves, see RFC 7518 section 6.2.
@@ -174,5 +174,38 @@ impl<'a> Jwks<'a> {
     /// Returns the keys in this JWKS as verifying keys.
     pub fn to_verifying_keys(&self) -> impl Iterator<Item = Result<VerifyingKey, Error>> {
         self.keys.iter().map(VerifyingKey::from_jwk)
+    }
+}
+
+impl fmt::Debug for KeyData<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        struct Redacted;
+        impl fmt::Debug for Redacted {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                write!(f, "REDACTED")
+            }
+        }
+
+        match self {
+            Self::Ec { crv, x, y, .. } => f.debug_struct("Ec")
+                .field("crv", crv)
+                .field("x", x)
+                .field("y", y)
+                .field("d", &Redacted)
+                .finish(),
+            Self::Rsa { n, e, .. } => f.debug_struct("Rsa")
+                .field("n", n)
+                .field("e", e)
+                .field("d", &Redacted)
+                .finish(),
+            Self::Oct { .. } => f.debug_struct("Oct")
+                .field("k", &Redacted)
+                .finish(),
+            Self::Okp { crv, x, .. } => f.debug_struct("Okp")
+                .field("crv", crv)
+                .field("x", x)
+                .field("d", &Redacted)
+                .finish(),
+        }
     }
 }
