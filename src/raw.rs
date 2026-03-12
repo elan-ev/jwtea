@@ -15,8 +15,8 @@ use super::Error;
 #[derive(Clone, Copy)]
 pub struct RawJwt<S: AsRef<str>> {
     raw: S,
-    dot0: u16,
-    dot1: u16,
+    dot0: u32,
+    dot1: u32,
 }
 
 impl<S: AsRef<str>> RawJwt<S> {
@@ -33,23 +33,23 @@ impl<S: AsRef<str>> RawJwt<S> {
 
     /// Returns the raw (base64-encoded) header part.
     pub fn raw_header(&self) -> &str {
-        &self.raw.as_ref()[..self.dot0.into()]
+        &self.raw.as_ref()[..self.dot0 as usize]
     }
 
     /// Returns the raw (base64-encoded) payload part.
     pub fn raw_payload(&self) -> &str {
-        &self.raw.as_ref()[(self.dot0 + 1).into()..self.dot1.into()]
+        &self.raw.as_ref()[(self.dot0 + 1) as usize..self.dot1 as usize]
     }
 
     /// Returns the raw (base64-encoded) signature part.
     pub fn raw_signature(&self) -> &str {
-        &self.raw.as_ref()[(self.dot1 + 1).into()..]
+        &self.raw.as_ref()[(self.dot1 + 1) as usize..]
     }
 
     /// Returns `raw_header.raw_payload`, i.e. the message that the signature
     /// signs.
     pub fn raw_message(&self) -> &str {
-        &self.raw.as_ref()[..self.dot1.into()]
+        &self.raw.as_ref()[..self.dot1 as usize]
     }
 
     /// The base64-decoded header, i.e. a string containing JSON.
@@ -101,12 +101,12 @@ impl<S: AsRef<str>> RawJwt<S> {
     }
 
     /// Index of the first dot in the JWT.
-    pub fn dot0(&self) -> u16 {
+    pub fn dot0(&self) -> u32 {
         self.dot0
     }
 
     /// Index of the second dot in the JWT.
-    pub fn dot1(&self) -> u16 {
+    pub fn dot1(&self) -> u32 {
         self.dot1
     }
 
@@ -119,7 +119,7 @@ impl<S: AsRef<str>> RawJwt<S> {
     }
 }
 
-impl<'a> RawJwt<&'a str> {
+impl RawJwt<&str> {
     pub fn to_owned(&self) -> RawJwt<String> {
         RawJwt {
             raw: self.raw.to_owned(),
