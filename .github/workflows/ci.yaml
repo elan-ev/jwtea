@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: --deny warnings
+
+jobs:
+  style:
+    name: Check basic style
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: LukasKalbertodt/check-basic-style@v0.1
+      with:
+        max_line_len: 1000 # JWTs in code screw this up :/
+
+  check:
+    name: 'Build & test'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - name: Build
+      run: cargo build
+    - name: Run tests
+      run: cargo test
