@@ -103,55 +103,25 @@ pub enum KeyOp<'a> {
     Other(Cow<'a, str>),
 }
 
-/// Values for the `crv` field for `kty == "EC"`.
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-pub enum EcCurve<'a> {
-    #[serde(rename = "P-256")] P256,
-    #[serde(rename = "P-384")] P384,
-    #[serde(rename = "P-521")] P521,
-    #[serde(untagged)] Other(Cow<'a, str>),
-}
-
-impl<'a> EcCurve<'a> {
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::P256 => "P-256",
-            Self::P384 => "P-384",
-            Self::P521 => "P-521",
-            Self::Other(cow) => cow,
-        }
+crate::make_string_enum!(
+    /// Values for the `crv` field for `kty == "EC"`.
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
+    pub enum EcCurve<'a> {
+        P256 = "P-256",
+        P384 = "P-384",
+        P521 = "P-521",
     }
-}
+);
 
-impl fmt::Display for EcCurve<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.as_str().fmt(f)
+crate::make_string_enum!(
+    /// Values for the `crv` field for `kty == "OKP"`.
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
+    pub enum OkpCurve<'a> {
+        Ed25519,
+        Ed448,
     }
-}
+);
 
-/// Values for the `crv` field for `kty == "OKP"`.
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-pub enum OkpCurve<'a> {
-    Ed25519,
-    Ed448,
-    #[serde(untagged)] Other(Cow<'a, str>),
-}
-
-impl<'a> OkpCurve<'a> {
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Ed25519 => "Ed25519",
-            Self::Ed448 => "Ed448",
-            Self::Other(cow) => cow,
-        }
-    }
-}
-
-impl fmt::Display for OkpCurve<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.as_str().fmt(f)
-    }
-}
 
 impl<'a> Jwk<'a> {
     /// Deserializes a JWK from the given string (which should be JSON).

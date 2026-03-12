@@ -34,53 +34,26 @@ pub use self::{
 };
 
 
-/// Values for the `alg` field of a JWT or JWK.
-#[derive(Debug, Deserialize, PartialEq, Eq)]
-pub enum Alg<'a> {
-    HS256,
-    HS384,
-    HS512,
-    RS256,
-    RS384,
-    RS512,
-    PS256,
-    PS384,
-    PS512,
-    ES256,
-    ES384,
-    ES512,
-    ES256K,
-    EdDSA,
-    #[serde(untagged)] Other(Cow<'a, str>),
-}
-
-impl<'a> Alg<'a> {
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::HS256 => "HS256",
-            Self::HS384 => "HS384",
-            Self::HS512 => "HS512",
-            Self::RS256 => "RS256",
-            Self::RS384 => "RS384",
-            Self::RS512 => "RS512",
-            Self::PS256 => "PS256",
-            Self::PS384 => "PS384",
-            Self::PS512 => "PS512",
-            Self::ES256 => "ES256",
-            Self::ES384 => "ES384",
-            Self::ES512 => "ES512",
-            Self::ES256K => "ES256K",
-            Self::EdDSA => "EdDSA",
-            Self::Other(cow) => cow,
-        }
+make_string_enum!(
+    /// Values for the `alg` field of a JWT or JWK.
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
+    pub enum Alg<'a> {
+        HS256,
+        HS384,
+        HS512,
+        RS256,
+        RS384,
+        RS512,
+        PS256,
+        PS384,
+        PS512,
+        ES256,
+        ES384,
+        ES512,
+        ES256K,
+        EdDSA,
     }
-}
-
-impl fmt::Display for Alg<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.as_str().fmt(f)
-    }
-}
+);
 
 /// Validator for JWT claims.
 ///
@@ -300,3 +273,58 @@ where
     let raw = RawJwt::new(jwt)?;
     raw.decode(signature_verifier, validator, callback).await
 }
+
+macro_rules! make_string_enum {
+    (
+        $(#[$($attr:tt)*])*
+        pub enum $name:ident<'a> {
+            $(
+                $variant:ident $( = $val:literal)?,
+            )*
+        }
+    ) => {
+        $(
+            #[$($attr)*]
+        )*
+        pub enum $name<'a> {
+            $(
+                $(
+                    #[doc = concat!("`\"", $val, "\"`")]
+                    #[serde(rename = $val)]
+                )?
+                $variant,
+            )*
+            #[serde(untagged)] Other(Cow<'a, str>),
+        }
+
+        impl<'a> $name<'a> {
+            pub fn from_str(s: &'a str) -> Self {
+                match s {
+                    $(
+                        $crate::make_string_enum!(@s $variant $($val)?) => Self::$variant,
+                    )*
+                    other => Self::Other(other.into()),
+                }
+            }
+
+            pub fn as_str(&self) -> &str {
+                match self {
+                    $(
+                        Self::$variant => $crate::make_string_enum!(@s $variant $($val)?),
+                    )*
+                    Self::Other(cow) => cow,
+                }
+            }
+        }
+
+        impl fmt::Display for $name<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.as_str().fmt(f)
+            }
+        }
+    };
+    (@s $variant:ident ) => { stringify!($variant) };
+    (@s $variant:ident $val:literal) => { $val };
+}
+
+pub(crate) use make_string_enum;
