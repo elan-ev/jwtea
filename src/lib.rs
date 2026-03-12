@@ -16,7 +16,6 @@
 //! symmetric signature schemes or JWEs, for example.
 
 mod err;
-mod header;
 pub mod jwk;
 mod key;
 mod raw;
@@ -27,7 +26,6 @@ use serde::Deserialize;
 
 pub use self::{
     err::Error,
-    header::Header,
     key::VerifyingKey,
     jwk::{Jwks, Jwk},
     raw::RawJwt,
@@ -54,6 +52,86 @@ make_string_enum!(
         EdDSA,
     }
 );
+
+
+/// A JWT header.
+///
+/// Only few fields are "built-in". Additional fields that you are interested in
+/// must be added via `extra_fields`. The most commonly used fields are `alg`,
+/// `typ` and `kid`, which are used by most applications. All other fields are
+/// way less common and rarely used. That's why `jwtea` does not include them
+/// by default.
+///
+/// See RFC 7515, section 4.
+#[derive(Debug, Deserialize)]
+pub struct Header<'a, E = ()> {
+    pub typ: Option<Cow<'a, str>>,
+    pub alg: Alg<'a>,
+    pub kid: Option<Cow<'a, str>>,
+
+    #[serde(flatten)]
+    pub extra_fields: E,
+}
+
+impl<'a, E> Header<'a, E> {
+    /// Deserializes from a string containing JSON.
+    pub fn from_str(s: &'a str) -> Result<Self, Error>
+    where
+        E: Deserialize<'a>,
+    {
+        serde_json::from_str(s).map_err(Error::InvalidJson)
+    }
+}
+
+/// A JWT payload.
+///
+/// JWT payloads are basically arbitrary JSON. This type only contains a few
+/// fields/claims that are used extremely often and do not require memory
+/// allocation. Additional fields, which you most certainly need, must be added
+/// via `extra_fields`/`E`.
+#[derive(Debug, Deserialize)]
+pub struct Payload<E = ()> {
+    /// Expiration time. See RFC 7519, section 4.1.4.
+    pub exp: Option<NumericDate>,
+    /// "Not before". See RFC 7519, section 4.1.5.
+    pub nbf: Option<NumericDate>,
+    /// "Issued at". See RFC 7519, section 4.1.6.
+    pub iat: Option<NumericDate>,
+
+    #[serde(flatten)]
+    pub extra_fields: E,
+}
+
+impl<E> Payload<E> {
+    /// Deserializes from a string containing JSON.
+    pub fn from_str<'de>(s: &'de str) -> Result<Self, Error>
+    where
+        E: Deserialize<'de>,
+    {
+        serde_json::from_str(s).map_err(Error::InvalidJson)
+    }
+}
+
+/// A JWT `NumericDate` (see RFC 7519), e.g. used for `exp` and `nbf`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct NumericDate(
+    /// Number of seconds from 1970-01-01T00:00:00Z UTC until the specified UTC
+    /// date/time, ignoring leap seconds.
+    pub u64
+);
+
+impl NumericDate {
+    /// Returns the `NumericDate` representing now. Panics if system time is
+    /// before the Unix epoch.
+    pub fn now() -> Self {
+        let secs = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .expect("system time is before unix epoch, interesting")
+            .as_secs();
+        Self(secs)
+    }
+}
+
 
 /// Validator for JWT claims.
 ///
@@ -103,56 +181,6 @@ impl<H, P> Validator<H, P> for BasicValidator {
         }
 
         Ok(())
-    }
-}
-
-
-/// A JWT payload.
-///
-/// JWT payloads are basically arbitrary JSON. This type only contains a few
-/// fields/claims that are used extremely often and do not require memory
-/// allocation. Additional fields, which you most certainly need, must be added
-/// via `extra_fields`/`E`.
-#[derive(Debug, Deserialize)]
-pub struct Payload<E = ()> {
-    /// Expiration time. See RFC 7519, section 4.1.4.
-    pub exp: Option<NumericDate>,
-    /// "Not before". See RFC 7519, section 4.1.5.
-    pub nbf: Option<NumericDate>,
-    /// "Issued at". See RFC 7519, section 4.1.6.
-    pub iat: Option<NumericDate>,
-
-    #[serde(flatten)]
-    pub extra_fields: E,
-}
-
-impl<E> Payload<E> {
-    /// Deserializes from a string containing JSON.
-    pub fn from_str<'de>(s: &'de str) -> Result<Self, Error>
-    where
-        E: Deserialize<'de>,
-    {
-        serde_json::from_str(s).map_err(Error::InvalidJson)
-    }
-}
-
-/// A JWT `NumericDate` (see RFC 7519), e.g. used for `exp` and `nbf`.
-#[derive(Debug, Clone, Copy, Deserialize)]
-pub struct NumericDate(
-    /// Number of seconds from 1970-01-01T00:00:00Z UTC until the specified UTC
-    /// date/time, ignoring leap seconds.
-    pub u64
-);
-
-impl NumericDate {
-    /// Returns the `NumericDate` representing now. Panics if system time is
-    /// before the Unix epoch.
-    pub fn now() -> Self {
-        let secs = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .expect("system time is before unix epoch, interesting")
-            .as_secs();
-        Self(secs)
     }
 }
 
