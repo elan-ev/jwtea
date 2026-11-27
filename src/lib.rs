@@ -22,7 +22,7 @@ mod raw;
 
 use std::{borrow::Cow, fmt, time::SystemTime};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub use self::{
     err::Error,
@@ -34,7 +34,7 @@ pub use self::{
 
 make_string_enum!(
     /// Values for the `alg` field of a JWT or JWK.
-    #[derive(Debug, Deserialize, PartialEq, Eq)]
+    #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
     pub enum Alg<'a> {
         HS256,
         HS384,
@@ -63,10 +63,12 @@ make_string_enum!(
 /// by default.
 ///
 /// See RFC 7515, section 4.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Header<'a, E = ()> {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub typ: Option<Cow<'a, str>>,
     pub alg: Alg<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub kid: Option<Cow<'a, str>>,
 
     #[serde(flatten)]
@@ -89,13 +91,18 @@ impl<'a, E> Header<'a, E> {
 /// fields/claims that are used extremely often and do not require memory
 /// allocation. Additional fields, which you most certainly need, must be added
 /// via `extra_fields`/`E`.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct Payload<E = ()> {
     /// Expiration time. See RFC 7519, section 4.1.4.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub exp: Option<NumericDate>,
+
     /// "Not before". See RFC 7519, section 4.1.5.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub nbf: Option<NumericDate>,
+
     /// "Issued at". See RFC 7519, section 4.1.6.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub iat: Option<NumericDate>,
 
     #[serde(flatten)]
@@ -113,7 +120,7 @@ impl<E> Payload<E> {
 }
 
 /// A JWT `NumericDate` (see RFC 7519), e.g. used for `exp` and `nbf`.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
 pub struct NumericDate(
     /// Number of seconds from 1970-01-01T00:00:00Z UTC until the specified UTC
     /// date/time, ignoring leap seconds.

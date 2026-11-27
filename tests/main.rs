@@ -63,3 +63,57 @@ fn verify_ps384() {
 fn verify_ps512() {
     do_verify(data::rsa::JWT_PS512, data::rsa::KEY_JWK);
 }
+
+
+/// Deserializes `json` as `T`, serializes it again and makes sure the result
+/// is the same as the input.
+#[track_caller]
+fn assert_roundtrip<T>(json: serde_json::Value)
+where
+    T: serde::Serialize + for<'de> serde::Deserialize<'de>,
+{
+    let deserialized: T = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&deserialized).unwrap(), json);
+}
+
+type JsonMap = serde_json::Map<String, serde_json::Value>;
+
+#[test]
+fn serde_roundtrip_payload() {
+    use jwtea::Payload;
+    use serde_json::json;
+
+    // Optional fields that are not set must not be serialized at all.
+    assert_roundtrip::<Payload>(json!({}));
+    assert_roundtrip::<Payload>(json!({ "exp": 1761837241 }));
+    assert_roundtrip::<Payload>(json!({ "exp": 1761837241, "nbf": 1761830000, "iat": 1761830000 }));
+
+    // Extra fields are flattened into the same object.
+    assert_roundtrip::<Payload<JsonMap>>(json!({ "sub": "peter" }));
+    assert_roundtrip::<Payload<JsonMap>>(json!({
+        "exp": 1761837241,
+        "iat": 1761830000,
+        "sub": "peter",
+        "aud": ["foo", "bar"],
+        "nested": { "a": 1, "b": [true, null] },
+    }));
+}
+
+#[test]
+fn serde_roundtrip_header() {
+    use serde_json::json;
+
+    assert_roundtrip::<Header>(json!({ "alg": "ES256" }));
+    assert_roundtrip::<Header>(json!({ "alg": "EdDSA", "typ": "JWT", "kid": "my-key" }));
+
+    // Unknown algorithms are kept as is.
+    assert_roundtrip::<Header>(json!({ "alg": "FOO123" }));
+
+    // Extra fields are flattened into the same object.
+    assert_roundtrip::<Header<JsonMap>>(json!({
+        "alg": "RS256",
+        "kid": "my-key",
+        "jku": "https://example.org/jwks.json",
+        "crit": ["exp"],
+    }));
+}
