@@ -120,7 +120,9 @@ impl<E> Payload<E> {
 }
 
 /// A JWT `NumericDate` (see RFC 7519), e.g. used for `exp` and `nbf`.
-#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
+///
+/// When deserializing, non-integer values are rounded to the nearest second.
+#[derive(Debug, Clone, Copy, Serialize)]
 pub struct NumericDate(
     /// Number of seconds from 1970-01-01T00:00:00Z UTC until the specified UTC
     /// date/time, ignoring leap seconds.
@@ -136,6 +138,37 @@ impl NumericDate {
             .expect("system time is before unix epoch, interesting")
             .as_secs();
         Self(secs)
+    }
+}
+
+impl<'de> Deserialize<'de> for NumericDate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visitor;
+
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = NumericDate;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a number representable as u64")
+            }
+
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                Ok(NumericDate(value))
+            }
+
+            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<Self::Value, E> {
+                if value.is_finite() && value >= 0.0 && value < (u64::MAX as f64) {
+                    Ok(NumericDate(value.round() as u64))
+                } else {
+                    Err(E::custom("NumericDate must be representable as a u64"))
+                }
+            }
+        }
+
+        deserializer.deserialize_any(Visitor)
     }
 }
 
