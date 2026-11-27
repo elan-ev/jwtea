@@ -21,9 +21,10 @@ pub struct RawJwt<S: AsRef<str>> {
 
 impl<S: AsRef<str>> RawJwt<S> {
     pub fn new(raw: S) -> Result<Self, Error> {
-        let mut dots = raw.as_ref().match_indices('.').map(|(pos, _)| pos);
-        let dot0 = dots.next().ok_or(Error::InvalidSyntax)?.try_into().unwrap();
-        let dot1 = dots.next().ok_or(Error::InvalidSyntax)?.try_into().unwrap();
+        let mut dots = raw.as_ref().match_indices('.')
+            .map(|(pos, _)| u32::try_from(pos).map_err(|_| Error::InvalidSyntax));
+        let dot0 = dots.next().ok_or(Error::InvalidSyntax)??;
+        let dot1 = dots.next().ok_or(Error::InvalidSyntax)??;
         if dots.next().is_some() {
             return Err(Error::InvalidSyntax);
         }
@@ -38,12 +39,12 @@ impl<S: AsRef<str>> RawJwt<S> {
 
     /// Returns the raw (base64-encoded) payload part.
     pub fn raw_payload(&self) -> &str {
-        &self.raw.as_ref()[(self.dot0 + 1) as usize..self.dot1 as usize]
+        &self.raw.as_ref()[self.dot0 as usize + 1..self.dot1 as usize]
     }
 
     /// Returns the raw (base64-encoded) signature part.
     pub fn raw_signature(&self) -> &str {
-        &self.raw.as_ref()[(self.dot1 + 1) as usize..]
+        &self.raw.as_ref()[self.dot1 as usize + 1..]
     }
 
     /// Returns `raw_header.raw_payload`, i.e. the message that the signature
