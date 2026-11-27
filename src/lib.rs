@@ -180,10 +180,10 @@ impl<H, P> Validator<H, P> for BasicValidator {
         let Some(exp) = payload.exp else {
             return Err(Error::ExpMissing);
         };
-        if exp.0 + allowed_clock_skew < now.0 {
+        if exp.0.saturating_add(allowed_clock_skew) < now.0 {
             return Err(Error::Expired);
         }
-        if payload.nbf.is_some_and(|nbf| nbf.0 > now.0 + allowed_clock_skew) {
+        if payload.nbf.is_some_and(|nbf| nbf.0 > now.0.saturating_add(allowed_clock_skew)) {
             return Err(Error::NotValidYet);
         }
 
